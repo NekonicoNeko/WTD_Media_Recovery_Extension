@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WTD 归档诊断 - SampleUser</title>
+<style>
+:root{color-scheme:light dark;font-family:Arial,"Microsoft YaHei",sans-serif;font-size:13px}
+body{margin:14px auto;max-width:1550px;padding:0 12px;color:light-dark(#222,#ddd);background:light-dark(#fff,#171717)}
+h1{font-size:16px;font-weight:600;margin:6px 0 12px}
+nav{display:flex;gap:4px;border-bottom:1px solid #999;margin-bottom:10px;flex-wrap:wrap}
+nav button{appearance:none;border:1px solid #aaa;border-bottom:none;border-radius:5px 5px 0 0;background:transparent;color:inherit;padding:7px 12px;cursor:pointer;font:inherit}
+nav button[aria-selected="true"]{background:light-dark(#e9eef5,#353b43);font-weight:bold}
+section[hidden]{display:none}
+.table-wrap{width:100%;overflow-x:auto}
+table{border-collapse:collapse;width:100%;table-layout:auto;font-size:12px}
+th,td{text-align:left;padding:5px 9px;border:1px solid light-dark(#ddd,#505050);vertical-align:top;line-height:1.38}
+th{background:light-dark(#f0f0f0,#303030);position:sticky;top:0;white-space:nowrap}
+tbody tr:nth-child(even){background:light-dark(#fafafa,#1f1f1f)}
+/* 已处理项高亮；置于斑马纹规则之后，保证整行统一变色。 */
+tbody tr.is-checked,tbody tr.is-checked:nth-child(even){background:light-dark(#dff4e6,#254734)}
+col.check-col{width:63px}
+th.check,td.check{box-sizing:border-box;width:63px;min-width:63px;max-width:63px;text-align:center;vertical-align:middle;padding:5px 6px;white-space:nowrap}
+.row-check{width:16px;height:16px;cursor:pointer;vertical-align:middle;margin:0}
+td.id{font-family:Consolas,monospace;white-space:nowrap;width:190px}
+td.urls{min-width:410px;max-width:670px;overflow-wrap:anywhere}
+td.urls a,td.media-links a{display:block;white-space:normal;color:light-dark(#0755a5,#88bbff);text-decoration:none}
+td.urls a:hover,td.media-links a:hover{text-decoration:underline}
+.snapshot-count{display:block;margin-top:3px;color:light-dark(#666,#aaa);font:11px Arial,"Microsoft YaHei",sans-serif}
+.archived-group{margin-top:18px;border-top:1px solid light-dark(#ccc,#555);padding-top:12px}
+.archived-group>summary{font-weight:600;cursor:pointer;padding:7px 9px;color:light-dark(#444,#ccc);background:light-dark(#f2f3f5,#282b30);border-radius:4px;user-select:none}
+.archived-group>.table-wrap{margin-top:8px}
+.more-snapshots{margin-top:4px}
+.more-snapshots summary{cursor:pointer;color:light-dark(#444,#bbb);font-size:11px;user-select:none}
+.snapshot-entry{padding:5px 0 3px 12px;border-top:1px dashed light-dark(#ddd,#555)}
+.snapshot-entry:first-of-type{margin-top:5px}
+.snapshot-file{display:block;color:light-dark(#777,#aaa);font-size:11px;overflow-wrap:anywhere}
+td.state{min-width:190px;width:240px}td.children{min-width:210px;font-family:Consolas,monospace;overflow-wrap:anywhere}
+td.json-files{min-width:240px;font-family:Consolas,monospace;overflow-wrap:anywhere}
+.json-file{display:block;white-space:normal}
+td.media-links{min-width:430px;max-width:850px;overflow-wrap:anywhere}
+.media-entry{padding:6px 0;border-bottom:1px dotted light-dark(#ccc,#555)}
+.media-entry:last-child{border-bottom:0}
+.media-entry>a{margin-top:3px}
+.media-copy{display:inline-block;font:inherit;font-size:11px;margin-top:5px;padding:3px 8px;border:1px solid light-dark(#aaa,#666);border-radius:4px;background:transparent;color:inherit;cursor:pointer}
+.media-copy:hover{background:light-dark(#e9eef5,#343a44)}
+.media-copy-hint{display:block;color:light-dark(#865600,#f2c276);font-size:11px;margin-top:3px}
+.media-guide{font-size:12px;line-height:1.65;margin:0 0 10px;overflow-wrap:anywhere}
+.media-guide code{font-family:Consolas,monospace}
+.scan-warning{margin-top:12px;border-top:1px solid light-dark(#ccc,#555);padding:10px 0}
+.scan-warning>summary{cursor:pointer;font-weight:600}
+.scan-warning li{padding:2px;overflow-wrap:anywhere}
+td.empty{text-align:center;color:gray;padding:14px}
+</style></head><body>
+<h1>WTD 归档诊断 · @SampleUser</h1>
+<nav role="tablist" aria-label="诊断类型">
+<button role="tab" type="button" aria-selected="true" aria-controls="p1" id="t1">① 快照未归档（0 条待补 / 0 条已归档折叠）</button>
+<button role="tab" type="button" aria-selected="false" aria-controls="p2" id="t2">② 本地根推文内容无效（0）</button>
+<button role="tab" type="button" aria-selected="false" aria-controls="p3" id="t3">③ 上级回复链缺失（0）</button>
+<button role="tab" type="button" aria-selected="false" aria-controls="p4" id="t4">④ 引用推文缺失（0）</button>
+<button role="tab" type="button" aria-selected="false" aria-controls="p5" id="t5">⑤ 缺失媒体（2）</button>
+</nav>
+<section role="tabpanel" id="p1" aria-labelledby="t1"><div class="table-wrap"><table><colgroup><col class="check-col"></colgroup><thead><tr><th class="check">已处理</th><th>推文 ID</th><th>链接</th></tr></thead><tbody><tr><td colspan="3" class="empty">没有尚未归档的推文</td></tr></tbody></table></div></section>
+<section role="tabpanel" id="p2" aria-labelledby="t2" hidden><div class="table-wrap"><table><colgroup><col class="check-col"></colgroup><thead><tr><th class="check">已处理</th><th>推文 ID</th><th>链接</th></tr></thead><tbody><tr><td colspan="3" class="empty">无缺失记录</td></tr></tbody></table></div></section>
+<section role="tabpanel" id="p3" aria-labelledby="t3" hidden><div class="table-wrap"><table><colgroup><col class="check-col"></colgroup><thead><tr><th class="check">已处理</th><th>缺失上级 ID</th><th>链接</th><th>问题情况</th><th>受影响下级回复</th></tr></thead><tbody><tr><td colspan="5" class="empty">无缺失记录</td></tr></tbody></table></div></section>
+<section role="tabpanel" id="p4" aria-labelledby="t4" hidden><div class="table-wrap"><table><colgroup><col class="check-col"></colgroup><thead><tr><th class="check">已处理</th><th>缺失引用 ID</th><th>链接</th><th>问题情况</th><th>受影响推文ID</th><th>受影响的JSON</th></tr></thead><tbody><tr><td colspan="6" class="empty">无缺失记录</td></tr></tbody></table></div></section>
+<section role="tabpanel" id="p5" aria-labelledby="t5" hidden><p class="media-guide">点击每条媒体旁的「复制补录条目」，将内容追加到同一个 UTF-8 TXT：<code>media=文件名</code>、<code>url=原始媒体URL</code>。索引中没有文件名时自动提取媒体 URL 末尾的文件名。补录器不负责下载媒体。</p><div class="table-wrap"><table><colgroup><col class="check-col"></colgroup><thead><tr><th class="check">已处理</th><th>推文 ID</th><th>推文链接</th><th>缺失媒体及原始链接</th></tr></thead><tbody><tr><td class="check"><input type="checkbox" class="row-check" autocomplete="off" aria-label="标记推文 1234567890123456788 已处理"></td><td class="id">1234567890123456788</td><td class="urls"><a href="https://x.com/i/status/1234567890123456788" target="_blank" rel="noopener noreferrer">https://x.com/i/status/1234567890123456788</a><a href="https://web.archive.org/web/*/https://twitter.com/i/status/1234567890123456788" target="_blank" rel="noopener noreferrer">https://web.archive.org/web/*/https://twitter.com/i/status/1234567890123456788</a></td><td class="media-links"><div class="media-entry"><strong>图片</strong> · 索引无记录<a href="https://pbs.twimg.com/media/G4MpFEhXUAAKnTa.jpg" target="_blank" rel="noopener noreferrer">https://pbs.twimg.com/media/G4MpFEhXUAAKnTa.jpg</a><button type="button" class="media-copy" data-media="G4MpFEhXUAAKnTa.jpg" data-url="https://pbs.twimg.com/media/G4MpFEhXUAAKnTa.jpg" title="复制 media= 和 url=，加入批量补录 TXT">复制补录条目</button><span class="json-file">20261204123456_1234567890123456788.json</span></div></td></tr><tr><td class="check"><input type="checkbox" class="row-check" autocomplete="off" aria-label="标记推文 1234567890123456789 已处理"></td><td class="id">1234567890123456789</td><td class="urls"><a href="https://x.com/i/status/1234567890123456789" target="_blank" rel="noopener noreferrer">https://x.com/i/status/1234567890123456789</a><a href="https://web.archive.org/web/*/https://twitter.com/i/status/1234567890123456789" target="_blank" rel="noopener noreferrer">https://web.archive.org/web/*/https://twitter.com/i/status/1234567890123456789</a></td><td class="media-links"><div class="media-entry"><strong>图片</strong> · 索引无记录<a href="https://pbs.twimg.com/media/HDcFkm3aMAMTH1A.jpg" target="_blank" rel="noopener noreferrer">https://pbs.twimg.com/media/HDcFkm3aMAMTH1A.jpg</a><button type="button" class="media-copy" data-media="HDcFkm3aMAMTH1A.jpg" data-url="https://pbs.twimg.com/media/HDcFkm3aMAMTH1A.jpg" title="复制 media= 和 url=，加入批量补录 TXT">复制补录条目</button><span class="json-file">20261204123456_1234567890123456789.json</span></div></td></tr></tbody></table></div></section>
+<script>
+const tabs=[...document.querySelectorAll('[role="tab"]')];
+for(const tab of tabs)tab.addEventListener('click',()=>{for(const other of tabs){const active=other===tab;other.setAttribute('aria-selected',String(active));document.getElementById(other.getAttribute('aria-controls')).hidden=!active;}});
+// 离线报告仅复制文本，不接触索引或媒体文件。
+async function copyMediaImport(button){
+  const text='media='+button.dataset.media+'\nurl='+button.dataset.url+'\n\n';
+  let copied=false;
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    try{await navigator.clipboard.writeText(text);copied=true;}catch(_error){}
+  }
+  if(!copied){
+    const field=document.createElement('textarea');
+    field.value=text;field.setAttribute('readonly','');
+    field.style.position='fixed';field.style.left='-9999px';
+    document.body.appendChild(field);field.select();
+    try{copied=document.execCommand('copy');}catch(_error){}
+    field.remove();
+  }
+  if(copied){
+    const old=button.textContent;button.textContent='已复制';
+    setTimeout(()=>{button.textContent=old;},1600);
+  }else{
+    alert('浏览器未允许自动复制，请检查浏览器剪贴板权限。');
+  }
+}
+for(const button of document.querySelectorAll('.media-copy')){
+  button.addEventListener('click',()=>copyMediaImport(button));
+}
+// 仅操作当前页面的 DOM，不使用 localStorage、cookie 或文件写入。
+for(const checkbox of document.querySelectorAll('.row-check')){
+  checkbox.addEventListener('change',()=>{
+    checkbox.closest('tr').classList.toggle('is-checked',checkbox.checked);
+  });
+}
+</script></body></html>

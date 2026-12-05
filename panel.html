@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>WTD 媒体半自动恢复助手</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header><h1>WTD 媒体半自动恢复助手</h1><p>优先匹配缺失媒体，再匹配旧图床高清地址失效媒体；下载并生成统一补录 TXT。</p></header>
+<main>
+<section>
+  <h2>① 加载两份诊断报告</h2>
+  <label class="file-label">选择 wtd_archive_diagnose 生成的 HTML <input id="diagnoseFile" type="file" accept=".html,.htm,text/html"></label>
+  <div id="reportInfo" class="hint">尚未加载缺失媒体报告</div>
+  <label class="file-label">选择质量升级脚本生成的「旧图床高清地址失效」HTML <input id="qualityFile" type="file" accept=".html,.htm,text/html"></label>
+  <div id="qualityInfo" class="hint">尚未加载高清地址失效报告</div>
+  <p class="hint">识别顺序固定：先查 diagnose 缺失媒体，再查旧高清地址失效清单。只扫描两份报告中的媒体，不扫描整个 WTD 归档。</p>
+</section>
+<section>
+  <h2>② 选择下载目录和 WTD 媒体目录</h2>
+  <div class="actions"><button id="chooseDir" type="button">选择下载目录</button><span id="dirInfo" class="hint">尚未选择下载目录</span></div>
+  <p class="hint">新下载的图片保存在这里。若不是 WTD 的 media 文件夹，请在执行 media_import 前将下载的图片移入 WTD media 文件夹。</p>
+  <div class="actions"><button id="chooseMediaDir" type="button">选择 WTD media 目录（读取旧图）</button><span id="mediaDirInfo" class="hint">尚未选择 WTD media 目录</span></div>
+  <p class="hint">第二个目录只用于质量升级时读取、比较已归档的旧图片，不负责保存新图片。请选择归档账号真正的 <code>media</code> 文件夹。如果新图也下载到该文件夹，两个选择可以是同一个目录。缺失媒体补录不需要读取旧图。</p>
+</section>
+<section>
+  <h2>③ 当前推文识别</h2>
+  <div id="tweetInfo" class="hint">每次识别都会读取最近操作的普通 Chrome 窗口中的活动 X 推文标签页。</div>
+  <div class="actions"><button id="scan" type="button">识别当前推文图片并匹配</button><span id="scanStats" class="hint"></span></div>
+  <div id="matches" class="results"><p class="hint">识别结果会显示在这里；每条可取消勾选。</p></div>
+  <div class="actions"><button id="download" class="primary" type="button" disabled>下载选中的匹配媒体</button></div>
+  <p class="hint">每张先请求 <code>name=orig</code>，失败再尝试 <code>name=large</code>。缺失媒体直接补录；低清升级先与现有图片比较，只有更优才写入带 upgrade=true 标记的 TXT。</p>
+</section>
+<section>
+  <h2>④ 临时补录清单 <span id="txtCount" class="count">0</span></h2>
+  <div class="actions"><button id="exportTxt" type="button">下载 media_import.txt</button><button id="copyTxt" type="button">复制全部 TXT</button><button id="clearTxt" class="danger" type="button">清空临时 TXT</button></div>
+  <textarea id="txtPreview" rows="7" readonly placeholder="暂无补录条目"></textarea>
+  <p class="hint">临时条目保存在扩展的本地存储中。导出后使用：<code>python "browser_response_import.py" username media_import "media_import.txt"</code></p>
+</section>
+<section class="log-section"><h2>操作结果</h2><pre id="log" aria-live="polite">就绪。</pre></section>
+</main>
+<script src="media_utils.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

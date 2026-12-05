@@ -1,0 +1,15 @@
+:root{color-scheme:light dark;font-family:"Microsoft YaHei",Arial,sans-serif;font-size:13px}
+*{box-sizing:border-box}body{margin:0;color:light-dark(#202124,#e4e4e4);background:light-dark(#f7f9fc,#191c20)}
+header{padding:18px 20px 11px;border-bottom:1px solid light-dark(#ddd,#404040);background:light-dark(#fff,#22262c)}
+h1{font-size:19px;margin:0 0 7px;font-weight:650}header p{font-size:12px;color:light-dark(#676c73,#a8b0bd);margin:0}
+main{padding:13px 20px 28px}section{background:light-dark(#fff,#25292f);border:1px solid light-dark(#e2e4e8,#3f444d);border-radius:8px;padding:12px 13px;margin:0 0 12px}
+h2{font-size:14px;margin:0 0 10px}button{font:inherit;border-radius:5px;border:1px solid light-dark(#b5bdc8,#667080);padding:7px 10px;cursor:pointer;color:inherit;background:light-dark(#f7f9fc,#353b45)}button:hover:not(:disabled){background:light-dark(#e6ebf2,#465363)}button:disabled{opacity:.48;cursor:not-allowed}
+button.primary{background:light-dark(#205cb6,#3a78ce);color:#fff;border-color:transparent}button.primary:hover:not(:disabled){background:#24529c}
+button.danger{color:light-dark(#a52c36,#f3a0a4)}.actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.hint{font-size:12px;color:light-dark(#626a74,#adb6c2);line-height:1.6;margin:8px 0 0;overflow-wrap:anywhere}
+.file-label{display:block;font-size:12px}.file-label input{display:block;margin-top:8px;max-width:100%;font:inherit}
+.results{max-height:340px;overflow:auto;margin:12px 0;border-top:1px solid light-dark(#e3e6ea,#424751)}
+.match{border-bottom:1px solid light-dark(#e6e9ed,#3b434c);padding:10px 0;display:flex;gap:10px}.match input{align-self:flex-start;margin:3px 1px}.match-content{min-width:0;flex:1}.match-title{font-weight:bold;margin-bottom:4px}.match a{display:block;overflow-wrap:anywhere;font-size:11px;line-height:1.5;color:light-dark(#1458a1,#9dcaff);text-decoration:none}.match .meta{color:light-dark(#616975,#b0b7c1);font-size:11px;margin-top:3px;overflow-wrap:anywhere}
+.same{color:light-dark(#145c32,#8ddeab)}.other{color:light-dark(#9e5700,#ecc686)}
+.count{font-size:12px;color:light-dark(#606872,#adb5c1);font-weight:normal}textarea{display:block;width:100%;font:12px/1.5 Consolas,monospace;resize:vertical;margin-top:9px;background:light-dark(#fff,#20242a);color:inherit;border:1px solid light-dark(#c8d0d9,#626a74);padding:8px;border-radius:5px;min-height:110px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 Consolas,"Microsoft YaHei",monospace;max-height:130px;overflow:auto;margin:0}
+code{font-family:Consolas,monospace}
