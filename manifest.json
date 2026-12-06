@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "WTD 媒体半自动恢复助手",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "读取缺失及旧高清地址失效诊断报告，支持一键识别匹配并下载、手动确认、画质择优升级及 TXT 补录。",
   "permissions": [
     "storage",

@@ -11,36 +11,39 @@ function log(message) {
   if (box.textContent.length > 18000) box.textContent = box.textContent.slice(-16000);
   box.scrollTop = box.scrollHeight;
 }
-// 结果只反映最近一次“一键”操作；原有日志和手动按钮不受影响。
-function showOneClickResult(kind, message, detail='') {
+// 操作结果紧跟识别统计，以实际项目数量显示；零项和初始状态不显示。
+// 失败详情保留在标题和底部日志，不增加占高度的结果框。
+function showOneClickCounts({success=0, failure=0, unchanged=0}={}, detail='') {
   const el=$('oneClickResult');
-  el.className='oneclick-result '+kind;
-  el.textContent=message;
-  el.title=detail || message;
+  el.replaceChildren();
+  const items=[['success','成功',success],['failure','失败',failure],['unchanged','未变更',unchanged]]
+    .filter(([, ,count])=>Number.isInteger(count) && count>0);
+  items.forEach(([kind,label,count],index)=>{
+    if(index){const sep=document.createElement('span');sep.className='sep';sep.textContent='·';el.append(sep);}
+    const item=document.createElement('span');item.className=kind;
+    item.textContent=`${label} ${count}`;
+    el.append(item);
+  });
+  el.title=detail || '';
+  el.hidden=!items.length;
 }
-function conciseError(message, max=72) {
-  const str=String(message||'未知错误').replace(/\s+/g,' ').trim();
-  return str.length>max ? str.slice(0,max-1)+'…' : str;
+function showOneClickRunning() {
+  const el=$('oneClickResult');el.replaceChildren();
+  const span=document.createElement('span');span.className='running';span.textContent='处理中…';
+  el.append(span);el.title='';el.hidden=false;
+}
+function showOneClickError(detail) {
+  showOneClickCounts({failure:1},detail);
 }
 function emptyDownloadSummary() {
   return {ok:0,fail:0,skipped:0,changed:0,unchanged:0,errors:[],skipReasons:[]};
 }
 function displayDownloadSummary(summary) {
-  if (!summary) {
-    showOneClickResult('failure','失败：下载未完成');
-    return;
-  }
-  if (summary.fail) {
-    const full=summary.errors.join('；') || '有媒体处理失败';
-    showOneClickResult('failure',
-      `失败 ${summary.fail} 项${summary.changed ? `，成功 ${summary.changed} 项` : ''}：${conciseError(full,50)}`,
-      full);
-  } else if (summary.changed) {
-    showOneClickResult('success',`成功 ${summary.changed} 项${summary.skipped+summary.unchanged ? `，未变更 ${summary.skipped+summary.unchanged} 项` : ''}`);
-  } else {
-    const reason=summary.skipReasons[0] || '本次没有新增下载或补录条目';
-    showOneClickResult('neutral',`未处理：${conciseError(reason,58)}`,reason);
-  }
+  if (!summary) {showOneClickError('下载未完成');return;}
+  const failures=summary.errors.join('；');
+  const reason=summary.skipReasons.join('；');
+  showOneClickCounts({success:summary.changed,failure:summary.fail,
+    unchanged:summary.skipped+summary.unchanged},[failures,reason].filter(Boolean).join('；'));
 }
 function setBusy(on) {
   state.busy = on;
@@ -197,6 +200,9 @@ async function resolveCurrentTweetTab() {
 
 async function scan({manageBusy=true}={}) {
   state.lastScanError='';
+  // 手动识别新推文时清理上一条推文的一键结果；一键流程自己管理状态。
+  if (manageBusy) showOneClickCounts();
+  $('scanStats').textContent='';
   if (!state.records.length) {state.lastScanError='请先导入缺失媒体和/或旧高清地址失效报告。';log(state.lastScanError);return false;}
   if (manageBusy) setBusy(true);
   state.matches=[];state.media=[];state.tweetId='';
@@ -378,14 +384,14 @@ async function ensureDirectoryPermission(handle,mode) {
 }
 async function scanAndDownload() {
   if (state.busy) return;
-  showOneClickResult('running','处理中…');
+  showOneClickRunning();
   if (!state.records.length) {
     const why='请先导入缺失媒体和/或旧高清地址失效报告。';
-    log(why);showOneClickResult('failure','失败：未导入诊断报告',why);return;
+    log(why);showOneClickError(why);return;
   }
   if (!state.directory) {
     const why='请先选择下载目录，再使用一键识别匹配并下载。';
-    log(why);showOneClickResult('failure','失败：未选择下载目录',why);return;
+    log(why);showOneClickError(why);return;
   }
   setBusy(true);
   try {
@@ -395,32 +401,32 @@ async function scanAndDownload() {
       if (state.mediaDirectory) await ensureDirectoryPermission(state.mediaDirectory,'read');
     } catch(e) {
       log('一键操作目录授权失败：'+e.message);
-      showOneClickResult('failure','失败：'+conciseError(e.message),e.message);
+      showOneClickError(e.message);
       return;
     }
     const scanned=await scan({manageBusy:false});
     if (!scanned) {
-      showOneClickResult('failure','识别失败：'+conciseError(state.lastScanError,52),state.lastScanError);
+      showOneClickError(state.lastScanError);
       return;
     }
     const selected=Array.from(document.querySelectorAll('input.match-check:checked'))
       .map(el=>state.matches[Number(el.dataset.index)]).filter(Boolean);
     if (!selected.length) {
       log('一键操作：当前推文没有自动选中的匹配图片，无需下载。');
-      showOneClickResult('neutral',state.media.length?'未处理：没有匹配媒体':'未处理：页面没有识别到图片');
+      showOneClickCounts({unchanged:state.matches.length},state.media.length?'没有自动选中的匹配媒体':'页面没有识别到图片');
       return;
     }
     // 其它推文的同媒体 ID 匹配必须保留人工确认。
     const verified=selected.filter(match=>match.sameTweet && match.tweetId===state.tweetId);
     if (!verified.length) {
       log('一键操作：只有其它推文的同媒体 ID 匹配项；请人工检查并使用原下载按钮。');
-      showOneClickResult('neutral','未处理：需人工确认其它推文的匹配');
+      showOneClickCounts({unchanged:selected.length},'需人工确认其它推文的匹配');
       return;
     }
     if (verified.some(match=>match.mode==='upgrade') && !state.mediaDirectory) {
       const why='有质量升级媒体，需先选择 WTD media 目录；本次未下载。';
       log('一键操作：'+why);
-      showOneClickResult('failure','失败：未选择 WTD media 目录',why);
+      showOneClickError(why);
       return;
     }
     log('一键操作：准备下载当前推文已匹配的 '+verified.length+' 项媒体。');
@@ -428,7 +434,7 @@ async function scanAndDownload() {
     displayDownloadSummary(summary);
   } catch(e) {
     log('一键操作失败：'+e.message);
-    showOneClickResult('failure','失败：'+conciseError(e.message),e.message);
+    showOneClickError(e.message);
   } finally {setBusy(false);}
 }
 

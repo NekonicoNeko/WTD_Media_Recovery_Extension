@@ -14,9 +14,13 @@ button.danger{color:light-dark(#a52c36,#f3a0a4)}.actions{display:flex;gap:9px;al
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 Consolas,"Microsoft YaHei",monospace;max-height:130px;overflow:auto;margin:0}
 code{font-family:Consolas,monospace}
 
-/* 一键按钮旁的当前操作结果。颜色只表示本次运行，不影响下面的明细日志。 */
-.oneclick-result{display:inline-flex;align-items:center;min-height:29px;max-width:100%;padding:4px 8px;border:1px solid transparent;border-radius:5px;font-size:12px;font-weight:600;overflow-wrap:anywhere}
-.oneclick-result.neutral{color:light-dark(#5f6368,#c1c5cb);background:light-dark(#eceef0,#343940);border-color:light-dark(#dadde1,#505761)}
-.oneclick-result.running{color:light-dark(#2056a7,#a9cbff);background:light-dark(#e8f0fe,#263c5e);border-color:light-dark(#b9d0f6,#3e6097)}
-.oneclick-result.success{color:light-dark(#14702b,#98e7a7);background:light-dark(#e3f5e7,#203e2b);border-color:light-dark(#a5dab0,#407751)}
-.oneclick-result.failure{color:light-dark(#b3261e,#ffaaa4);background:light-dark(#fce9e8,#49272a);border-color:light-dark(#edb7b1,#874747)}
+/* 识别操作：两个按钮紧邻且同高；统计和一键结果是同一行的小字，没有第三个按钮或结果框。 */
+.scan-actions{align-items:center;gap:9px}
+.scan-actions>button{white-space:nowrap;flex:0 0 auto}
+.scan-actions .scan-stats{margin:0;line-height:1.5;flex:0 0 auto}
+.oneclick-result{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:1.5;font-weight:400;white-space:nowrap}
+.oneclick-result[hidden]{display:none}
+.oneclick-result .success{color:light-dark(#14702b,#98e7a7)}
+.oneclick-result .failure{color:light-dark(#b3261e,#ffaaa4)}
+.oneclick-result .unchanged,.oneclick-result .running{color:light-dark(#626a74,#adb6c2)}
+.oneclick-result .sep{color:light-dark(#a0a6b0,#777e89)}

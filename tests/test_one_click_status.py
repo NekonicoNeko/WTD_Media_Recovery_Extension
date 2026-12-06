@@ -1,4 +1,4 @@
-"""Chromium UI regression for the v1.5 one-click inline status."""
+"""Chromium UI regression for the v1.6 compact inline counts."""
 import asyncio
 from pathlib import Path
 from playwright.async_api import async_playwright
@@ -47,38 +47,50 @@ async def main():
           renderDirectory();
         }''')
         status=page.locator('#oneClickResult')
-        assert await status.inner_text()=='尚未运行'
+        assert await status.is_hidden()
+        # Two adjacent buttons; the result node must follow scanStats, not intervene.
+        assert await page.evaluate("""() => {
+          const row=document.querySelector('.scan-actions');
+          const ids=[...row.children].map(el=>el.id);
+          const a=document.querySelector('#scanAndDownload').getBoundingClientRect();
+          const b=document.querySelector('#scan').getBoundingClientRect();
+          return ids.join(',')==='scanAndDownload,scan,scanStats,oneClickResult'
+            && Math.abs(a.y-b.y)<2 && Math.abs(a.height-b.height)<2
+            && b.x>=a.right;
+        }""")
         # Green: actual file and TXT created.
         await page.locator('#scanAndDownload').click()
         await page.wait_for_function('!state.busy && state.entries.length===1')
-        assert await status.get_attribute('class')=='oneclick-result success',await status.inner_text()
-        assert '成功 1 项' in await status.inner_text()
+        assert await page.locator('#oneClickResult .success').count()==1
+        assert '成功 1' in await status.inner_text()
         assert await page.evaluate('Object.keys(window.__saved).length')==1
         # Gray: byte-identical local file and same TXT entry; no changes.
         await page.locator('#scanAndDownload').click()
-        await page.wait_for_function("!state.busy && document.querySelector('#oneClickResult').classList.contains('neutral')", timeout=5000)
-        assert '未处理' in await status.inner_text(),await status.inner_text()
+        await page.wait_for_function("!state.busy && document.querySelector('#oneClickResult .unchanged')", timeout=5000)
+        assert '未变更 1' in await status.inner_text(),await status.inner_text()
         # Red: networking fails even though the previous run was green/gray.
         await page.evaluate("window.__mode='fail'")
         await page.locator('#scanAndDownload').click()
-        await page.wait_for_function("!state.busy && document.querySelector('#oneClickResult').classList.contains('failure')")
-        assert '失败 1 项' in await status.inner_text(),await status.inner_text()
+        await page.wait_for_function("!state.busy && document.querySelector('#oneClickResult .failure')")
+        assert '失败 1' in await status.inner_text(),await status.inner_text()
         assert '503' in await status.get_attribute('title'),await status.get_attribute('title')
         # Gray: same media ID belongs to another tweet and needs manual check.
         await page.evaluate("window.__mode='success';window.__currentId='1234567890123456788'")
         await page.locator('#scanAndDownload').click()
-        await page.wait_for_function("!state.busy && document.querySelector('#oneClickResult').classList.contains('neutral')", timeout=5000)
-        assert '人工确认' in await status.inner_text(),await status.inner_text()
+        await page.wait_for_function("!state.busy && document.querySelector('#oneClickResult .unchanged')", timeout=5000)
+        assert '未变更 1' in await status.inner_text(),await status.inner_text()
+        assert '人工确认' in await status.get_attribute('title')
         # Gray: no media on X page.
         await page.evaluate("window.__media=[]")
         await page.locator('#scanAndDownload').click()
-        await page.wait_for_function("!state.busy && document.querySelector('#oneClickResult').classList.contains('neutral')", timeout=5000)
-        assert '没有识别到图片' in await status.inner_text(),await status.inner_text()
+        await page.wait_for_function("!state.busy && document.querySelector('#oneClickResult').hidden", timeout=5000)
+        assert await status.is_hidden()
         # Red: absent download directory -> explicit failure.
         await page.evaluate('state.directory=null;renderDirectory()')
         await page.locator('#scanAndDownload').click()
-        assert '未选择下载目录' in await status.inner_text()
-        assert await status.get_attribute('class')=='oneclick-result failure'
+        assert '失败 1' in await status.inner_text()
+        assert '请先选择下载目录' in await status.get_attribute('title')
+        assert await page.locator('#oneClickResult .failure').count()==1
         # Red partial result: one item written, one fails; show both counts.
         await page.evaluate('''() => {
           window.__mode='partial';window.__saved={};state.entries=[];renderTxt();
@@ -96,11 +108,15 @@ async def main():
           };renderDirectory();
         }''')
         await page.locator('#scanAndDownload').click(timeout=5000)
-        await page.wait_for_function("!state.busy && document.querySelector('#oneClickResult').classList.contains('failure')",timeout=5000)
+        await page.wait_for_function("!state.busy && document.querySelector('#oneClickResult .failure')",timeout=5000)
         result=await status.inner_text()
-        assert '失败 1 项' in result and '成功 1 项' in result,result
+        assert '失败 1' in result and '成功 1' in result,result
         assert await page.evaluate('state.entries.length')==1
-        print('PASS 一键邻近状态：成功绿 / 无变更灰 / 失败红 / 其它推文灰 / 页面无媒体灰 / 缺少目录红 / 部分成功部分失败红')
+        # Manual re-scan must not display previous tweet's one-click counts.
+        await page.locator('#scan').click()
+        await page.wait_for_function('!state.busy && state.tweetId!==""')
+        assert await status.is_hidden()
+        print('PASS 一键行内计数：按钮齐平 / 成功绿 / 未变更灰 / 失败红 / 无结果隐藏 / 错误提示 / 部分成功与失败同时显示')
         await browser.close()
 
 if __name__ == '__main__':
