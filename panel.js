@@ -2,7 +2,7 @@
 const $ = id => document.getElementById(id);
 const MU = globalThis.MediaUtils;
 const state = {records: [], missingRecords: [], qualityRecords: [], matches: [], tweetId: '', media: [], directory: null, mediaDirectory: null,
-  entries: [], busy: false};
+  entries: [], busy: false, lastScanError: ''};
 
 function log(message) {
   const box = $('log');
@@ -11,9 +11,40 @@ function log(message) {
   if (box.textContent.length > 18000) box.textContent = box.textContent.slice(-16000);
   box.scrollTop = box.scrollHeight;
 }
+// 结果只反映最近一次“一键”操作；原有日志和手动按钮不受影响。
+function showOneClickResult(kind, message, detail='') {
+  const el=$('oneClickResult');
+  el.className='oneclick-result '+kind;
+  el.textContent=message;
+  el.title=detail || message;
+}
+function conciseError(message, max=72) {
+  const str=String(message||'未知错误').replace(/\s+/g,' ').trim();
+  return str.length>max ? str.slice(0,max-1)+'…' : str;
+}
+function emptyDownloadSummary() {
+  return {ok:0,fail:0,skipped:0,changed:0,unchanged:0,errors:[],skipReasons:[]};
+}
+function displayDownloadSummary(summary) {
+  if (!summary) {
+    showOneClickResult('failure','失败：下载未完成');
+    return;
+  }
+  if (summary.fail) {
+    const full=summary.errors.join('；') || '有媒体处理失败';
+    showOneClickResult('failure',
+      `失败 ${summary.fail} 项${summary.changed ? `，成功 ${summary.changed} 项` : ''}：${conciseError(full,50)}`,
+      full);
+  } else if (summary.changed) {
+    showOneClickResult('success',`成功 ${summary.changed} 项${summary.skipped+summary.unchanged ? `，未变更 ${summary.skipped+summary.unchanged} 项` : ''}`);
+  } else {
+    const reason=summary.skipReasons[0] || '本次没有新增下载或补录条目';
+    showOneClickResult('neutral',`未处理：${conciseError(reason,58)}`,reason);
+  }
+}
 function setBusy(on) {
   state.busy = on;
-  for (const id of ['scan', 'download', 'chooseDir', 'chooseMediaDir', 'diagnoseFile', 'qualityFile', 'clearTxt', 'exportTxt']) {
+  for (const id of ['scanAndDownload', 'scan', 'download', 'chooseDir', 'chooseMediaDir', 'diagnoseFile', 'qualityFile', 'clearTxt', 'exportTxt']) {
     $(id).disabled = on;
   }
   updateDownloadButton();
@@ -164,9 +195,10 @@ async function resolveCurrentTweetTab() {
   return tab;
 }
 
-async function scan() {
-  if (!state.records.length) {log('请先导入缺失媒体和/或旧高清地址失效报告。');return;}
-  setBusy(true);
+async function scan({manageBusy=true}={}) {
+  state.lastScanError='';
+  if (!state.records.length) {state.lastScanError='请先导入缺失媒体和/或旧高清地址失效报告。';log(state.lastScanError);return false;}
+  if (manageBusy) setBusy(true);
   state.matches=[];state.media=[];state.tweetId='';
   renderMatches();
   try {
@@ -184,8 +216,9 @@ async function scan() {
     const own=state.matches.filter(m=>m.sameTweet).length;
     log(`已识别原帖 ${state.tweetId}：页面图片 ${state.media.length} 张，匹配旧 URL ${state.matches.length} 条（属于这条推文的 ${own} 条）。`);
     if (!state.media.length) log('提示：X 可能未加载图片，或图片在其他推文/引用卡片中。');
-  } catch(e){state.matches=[];state.media=[];renderMatches();log('识别失败：'+e.message);}
-  finally {setBusy(false);}
+    return true;
+  } catch(e){state.lastScanError=e.message;state.matches=[];state.media=[];renderMatches();log('识别失败：'+e.message);return false;}
+  finally {if(manageBusy) setBusy(false);}
 }
 
 function imageSignatureOk(bytes) {
@@ -291,25 +324,25 @@ async function appendEntry(media,url,upgrade=false) {
   renderTxt();
   return '已加入临时 TXT';
 }
-async function downloadSelected() {
-  const selected=Array.from(document.querySelectorAll('input.match-check:checked'))
+async function downloadSelected({manageBusy=true, selectedMatches=null, preauthorized=false}={}) {
+  const selected=selectedMatches || Array.from(document.querySelectorAll('input.match-check:checked'))
     .map(el=>state.matches[Number(el.dataset.index)]).filter(Boolean);
-  if (!selected.length || !state.directory) return;
-  // 目录权限必须在点击按钮的用户操作中取得；媒体目录仅请求读取权限。
+  if (!selected.length || !state.directory) return emptyDownloadSummary();
   const upgrades = selected.some(match => match.mode === 'upgrade');
-  try {
-    let permission=await state.directory.queryPermission({mode:'readwrite'});
-    if (permission!=='granted') permission=await state.directory.requestPermission({mode:'readwrite'});
-    if (permission!=='granted') throw new Error('尚未授予下载目录写入权限。');
-    if (upgrades) {
-      if (!state.mediaDirectory) throw new Error('质量升级需要先选择 WTD media 目录。');
-      let readPermission=await state.mediaDirectory.queryPermission({mode:'read'});
-      if (readPermission!=='granted') readPermission=await state.mediaDirectory.requestPermission({mode:'read'});
-      if (readPermission!=='granted') throw new Error('尚未授予 WTD media 目录读取权限。');
-    }
-  } catch(e){log('目录授权失败：'+e.message);return;}
-  setBusy(true);
-  let ok=0,fail=0;
+  if (!preauthorized) {
+    try {
+      await ensureDirectoryPermission(state.directory,'readwrite');
+      if (upgrades) {
+        if (!state.mediaDirectory) throw new Error('质量升级需要先选择 WTD media 目录。');
+        await ensureDirectoryPermission(state.mediaDirectory,'read');
+      }
+    } catch(e){log('目录授权失败：'+e.message);const r=emptyDownloadSummary();r.fail=1;r.errors.push(e.message);return r;}
+  } else if (upgrades && !state.mediaDirectory) {
+    log('质量升级需要先选择 WTD media 目录，本次未下载。');const r=emptyDownloadSummary();r.fail=1;r.errors.push('质量升级需要先选择 WTD media 目录');return r;
+  }
+  if (manageBusy) setBusy(true);
+  let ok=0,fail=0,skipped=0,changed=0,unchanged=0;
+  const errors=[],skipReasons=[];
   try {
     for (const match of selected) {
       try {
@@ -318,18 +351,84 @@ async function downloadSelected() {
         const downloaded=await fetchPhoto(match);
         if (match.mode==='upgrade') {
           const result=await upgradeCandidate(match,downloaded.bytes,oldFile);
-          if (result.skip) {log(`无需升级：${match.localFilename} · ${result.reason}`);continue;}
+          if (result.skip) {skipped++;skipReasons.push(result.reason);log(`无需升级：${match.localFilename} · ${result.reason}`);continue;}
           const recordResult=await appendEntry(result.filename,match.oldUrl,true);
           log(`质量升级：${match.localFilename} → ${result.filename}（${downloaded.size}）· ${result.save} · ${recordResult}`);
+          if (result.save==='已保存' || recordResult==='已加入临时 TXT') changed++;else unchanged++;
         } else {
           const result=await saveSafely(state.directory,match.oldFilename,downloaded.bytes);
           const recordResult=await appendEntry(match.oldFilename,match.oldUrl,false);
           log(`缺失补录：${match.oldFilename}（${downloaded.size}）· ${result} · ${recordResult}`);
+          if (result==='已保存' || recordResult==='已加入临时 TXT') changed++;else unchanged++;
         }
         ok++;
-      }catch(e){log(`失败：${match.oldFilename}（推文 ${match.tweetId}）：${e.message}`);fail++;}
+      }catch(e){log(`失败：${match.oldFilename}（推文 ${match.tweetId}）：${e.message}`);fail++;errors.push(`${match.oldFilename}：${e.message}`);}
     }
     log(`完成：成功 ${ok}，失败 ${fail}。临时 TXT 共 ${state.entries.length} 条。`);
+    return {ok,fail,skipped,changed,unchanged,errors,skipReasons};
+  } finally {if(manageBusy) setBusy(false);}
+}
+
+// 一键操作必须在最初的用户点击过程中申请目录授权：
+// 如果先异步读取 X 页面，Chrome 可能因用户手势已失效而拒绝授权。
+async function ensureDirectoryPermission(handle,mode) {
+  let permission=await handle.queryPermission({mode});
+  if (permission!=='granted') permission=await handle.requestPermission({mode});
+  if (permission!=='granted') throw new Error(mode==='readwrite'?'尚未授予下载目录写入权限。':'尚未授予 WTD media 目录读取权限。');
+}
+async function scanAndDownload() {
+  if (state.busy) return;
+  showOneClickResult('running','处理中…');
+  if (!state.records.length) {
+    const why='请先导入缺失媒体和/或旧高清地址失效报告。';
+    log(why);showOneClickResult('failure','失败：未导入诊断报告',why);return;
+  }
+  if (!state.directory) {
+    const why='请先选择下载目录，再使用一键识别匹配并下载。';
+    log(why);showOneClickResult('failure','失败：未选择下载目录',why);return;
+  }
+  setBusy(true);
+  try {
+    // 授权必须紧跟用户点击，避免扫描页面后失去 Chrome 的用户手势权限。
+    try {
+      await ensureDirectoryPermission(state.directory,'readwrite');
+      if (state.mediaDirectory) await ensureDirectoryPermission(state.mediaDirectory,'read');
+    } catch(e) {
+      log('一键操作目录授权失败：'+e.message);
+      showOneClickResult('failure','失败：'+conciseError(e.message),e.message);
+      return;
+    }
+    const scanned=await scan({manageBusy:false});
+    if (!scanned) {
+      showOneClickResult('failure','识别失败：'+conciseError(state.lastScanError,52),state.lastScanError);
+      return;
+    }
+    const selected=Array.from(document.querySelectorAll('input.match-check:checked'))
+      .map(el=>state.matches[Number(el.dataset.index)]).filter(Boolean);
+    if (!selected.length) {
+      log('一键操作：当前推文没有自动选中的匹配图片，无需下载。');
+      showOneClickResult('neutral',state.media.length?'未处理：没有匹配媒体':'未处理：页面没有识别到图片');
+      return;
+    }
+    // 其它推文的同媒体 ID 匹配必须保留人工确认。
+    const verified=selected.filter(match=>match.sameTweet && match.tweetId===state.tweetId);
+    if (!verified.length) {
+      log('一键操作：只有其它推文的同媒体 ID 匹配项；请人工检查并使用原下载按钮。');
+      showOneClickResult('neutral','未处理：需人工确认其它推文的匹配');
+      return;
+    }
+    if (verified.some(match=>match.mode==='upgrade') && !state.mediaDirectory) {
+      const why='有质量升级媒体，需先选择 WTD media 目录；本次未下载。';
+      log('一键操作：'+why);
+      showOneClickResult('failure','失败：未选择 WTD media 目录',why);
+      return;
+    }
+    log('一键操作：准备下载当前推文已匹配的 '+verified.length+' 项媒体。');
+    const summary=await downloadSelected({manageBusy:false,selectedMatches:verified,preauthorized:true});
+    displayDownloadSummary(summary);
+  } catch(e) {
+    log('一键操作失败：'+e.message);
+    showOneClickResult('failure','失败：'+conciseError(e.message),e.message);
   } finally {setBusy(false);}
 }
 
@@ -413,8 +512,9 @@ async function readQualityReport(ev) {
   finally{ev.target.value='';setBusy(false);}
 }
 async function bootstrap() {
-  $('scan').addEventListener('click',scan);
-  $('download').addEventListener('click',downloadSelected);
+  $('scanAndDownload').addEventListener('click',scanAndDownload);
+  $('scan').addEventListener('click',()=>scan());
+  $('download').addEventListener('click',()=>downloadSelected());
   $('chooseDir').addEventListener('click',chooseDirectory);
   $('chooseMediaDir').addEventListener('click',chooseMediaDirectory);
   $('diagnoseFile').addEventListener('change',readDiagnose);

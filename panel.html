@@ -27,7 +27,7 @@
 <section>
   <h2>③ 当前推文识别</h2>
   <div id="tweetInfo" class="hint">每次识别都会读取最近操作的普通 Chrome 窗口中的活动 X 推文标签页。</div>
-  <div class="actions"><button id="scan" type="button">识别当前推文图片并匹配</button><span id="scanStats" class="hint"></span></div>
+  <div class="actions"><button id="scanAndDownload" class="primary" type="button">一键识别匹配并下载</button><span id="oneClickResult" class="oneclick-result neutral" role="status" aria-live="polite" aria-atomic="true">尚未运行</span><button id="scan" type="button">识别当前推文图片并匹配</button><span id="scanStats" class="hint"></span></div>
   <div id="matches" class="results"><p class="hint">识别结果会显示在这里；每条可取消勾选。</p></div>
   <div class="actions"><button id="download" class="primary" type="button" disabled>下载选中的匹配媒体</button></div>
   <p class="hint">每张先请求 <code>name=orig</code>，失败再尝试 <code>name=large</code>。缺失媒体直接补录；低清升级先与现有图片比较，只有更优才写入带 upgrade=true 标记的 TXT。</p>
